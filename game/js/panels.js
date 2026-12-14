@@ -48,7 +48,8 @@ function drawHUD(ctx) {
   ctx.font = `800 27px ${FONT}`;
   ctx.fillText(`DAY ${G.save.day} · ${clockLabel()}`, 34, 52);
   ctx.font = `700 19px ${FONT}`; ctx.fillStyle = '#bfe0ee';
-  const wLabel = { clear: 'Clear skies', breeze: 'Lake breeze', rain: 'Soft rain', golden: 'Golden light' }[G.weather];
+  const wLabel = { clear: 'Clear skies', breeze: 'Lake breeze', rain: 'Soft rain', golden: 'Golden light' }[G.weather]
+    + (Math.abs(G.wind || 0) > 0.3 ? (G.wind > 0 ? ' →' : ' ←') : '');
   ctx.fillText(`${dayPartLabel()} · ${wLabel}`, 34, 80);
   // day progress bar
   ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(ctx, 242, 38, 76, 13, 6); ctx.fill();
@@ -71,18 +72,18 @@ function drawHUD(ctx) {
   }
   // order card, left under the clock
   if (G.order) {
-    ctx.fillStyle = 'rgba(255,248,226,0.94)'; rr(ctx, 16, 112, 318, 78, 13); ctx.fill();
-    ctx.strokeStyle = '#c9a45c'; ctx.lineWidth = 2; rr(ctx, 16, 112, 318, 78, 13); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,248,226,0.94)'; rr(ctx, 16, 112, 318, 94, 13); ctx.fill();
+    ctx.strokeStyle = '#c9a45c'; ctx.lineWidth = 2; rr(ctx, 16, 112, 318, 94, 13); ctx.stroke();
     ctx.fillStyle = '#7a5a1e'; ctx.font = `800 16px ${FONT}`; ctx.textAlign = 'left';
     ctx.fillText(`📜 ${G.order.giver}'s order`, 32, 138);
     ctx.fillStyle = '#33302c'; ctx.font = `800 20px ${FONT}`;
-    ctx.fillText(G.order.text, 32, 163);
-    ctx.textAlign = 'right'; ctx.font = `800 19px ${FONT}`;
+    ctx.fillText(G.order.text, 32, 164);
+    ctx.font = `800 18px ${FONT}`;
     ctx.fillStyle = G.orderDone ? '#2e7d4f' : '#b5502a';
     const prog = G.order.kind === 'weight'
       ? `${Math.min(G.order.have, G.order.need).toFixed(1)}/${G.order.need} kg`
       : `${Math.min(G.order.have, G.order.need)}/${G.order.need}`;
-    ctx.fillText(G.orderDone ? '✓ PAID' : `${prog} · +${G.order.reward}¢`, 318, 138);
+    ctx.fillText(G.orderDone ? '✓ PAID — thank you!' : `progress ${prog} · pays +${G.order.reward}¢`, 32, 190);
   }
   // spot tabs, bottom-left
   SPOTS.forEach((s, i) => {
@@ -99,13 +100,14 @@ function drawHUD(ctx) {
     hitboxes.push({ x, y, w: 158, h: 44, action: () => chooseSpot(s) });
   });
   // menu buttons bottom-right
-  button(ctx, W - 356, H - 58, 108, 44, '🛒 Shop [B]', { size: 17, action: () => { G.overlay = 'shop'; Sound.uiClick(); } });
-  button(ctx, W - 238, H - 58, 108, 44, '📖 Log [L]', { size: 17, action: () => { G.overlay = 'log'; Sound.uiClick(); } });
-  button(ctx, W - 120, H - 58, 104, 44, '❓ Help [H]', { size: 17, action: () => { G.overlay = 'help'; Sound.uiClick(); } });
+  button(ctx, W - 580, H - 58, 136, 44, '🛒 Shop [B]', { size: 16, action: () => { G.overlay = 'shop'; Sound.uiClick(); } });
+  button(ctx, W - 436, H - 58, 136, 44, '🧪 Craft [C]', { size: 16, action: () => { G.overlay = 'craft'; Sound.uiClick(); } });
+  button(ctx, W - 292, H - 58, 136, 44, '📖 Log [L]', { size: 16, action: () => { G.overlay = 'log'; Sound.uiClick(); } });
+  button(ctx, W - 148, H - 58, 132, 44, '❓ Help [H]', { size: 16, action: () => { G.overlay = 'help'; Sound.uiClick(); } });
   // equipped tackle strip + hint line
   ctx.fillStyle = 'rgba(10,30,48,0.66)'; rr(ctx, 16, H - 100, 660, 34, 10); ctx.fill();
   ctx.fillStyle = '#d8ecf4'; ctx.font = `700 17px ${FONT}`; ctx.textAlign = 'left';
-  ctx.fillText(`🎣 ${rodOf().name} · ${lineOf().name} · bait: ${baitOf().name}`, 30, H - 77);
+  ctx.fillText(`🎣 ${rodOf().name} · ${lineOf().name} · ${baitOf().name} · 🧪 ${activeSummary()}`, 30, H - 77);
   if (G.hint && !G.overlay) {
     ctx.font = `800 23px ${FONT}`; ctx.textAlign = 'center';
     const wdt = ctx.measureText(G.hint).width + 44;
@@ -122,7 +124,8 @@ function drawHUD(ctx) {
     ctx.strokeStyle = 'rgba(255,215,150,0.5)'; ctx.lineWidth = 2;
     rr(ctx, bx, by, 284, 44 + rows.length * 27, 13); ctx.stroke();
     ctx.fillStyle = '#ffd76a'; ctx.font = `800 18px ${FONT}`; ctx.textAlign = 'left';
-    ctx.fillText(`🧺 TODAY'S HAUL — ${fmtCoins(todayValue())}¢`, bx + 16, by + 28);
+    ctx.font = `800 17px ${FONT}`;
+    ctx.fillText(`🪣 LIVEWELL · ${G.today.kg.toFixed(1)} kg · ${fmtCoins(todayValue())}¢`, bx + 16, by + 28);
     rows.forEach((c, i) => {
       const sp = speciesById(c.speciesId);
       ctx.fillStyle = c.golden ? '#ffd76a' : '#eaf4f8'; ctx.font = `700 17px ${FONT}`;
@@ -191,12 +194,13 @@ function drawTensionMeter(ctx) {
   ctx.fillText(G.tension > 0.8 ? '⚠ LINE STRAINING — RELEASE!' : 'LINE TENSION', W / 2, y + 22);
   // fish stamina + distance
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(ctx, x, y + 40, w * 0.62, 16, 8); ctx.fill();
-  ctx.fillStyle = '#5fb6e8'; rr(ctx, x, y + 40, w * 0.62 * Math.max(0, Math.min(1, h.stamina)), 16, 8); ctx.fill();
+  ctx.fillStyle = '#5fb6e8'; rr(ctx, x, y + 40, w * 0.62 * Math.max(0, Math.min(1, h.stamina / (h.maxStamina || 1))), 16, 8); ctx.fill();
   ctx.fillStyle = '#bfe0ee'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left';
   ctx.fillText('fish stamina', x + 4, y + 53);
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(ctx, x + w * 0.66, y + 40, w * 0.34, 16, 8); ctx.fill();
   ctx.fillStyle = '#ffb84d'; rr(ctx, x + w * 0.66, y + 40, w * 0.34 * (1 - Math.max(0, Math.min(1, h.dist))), 16, 8); ctx.fill();
   ctx.fillStyle = '#ffe3c2'; ctx.fillText('to the dock', x + w * 0.66 + 4, y + 53);
+  drawBossHud(ctx, x, y + 66, w); // leviathan stage pips + weak-point cue
 }
 function drawBiteCue(ctx) {
   if (G.phase !== 'bite' || !G.bobber) return;
@@ -226,7 +230,7 @@ function drawBanner(ctx) {
 function drawCatchCard(ctx) {
   if (G.phase !== 'caught' || !G.lastCatch) return;
   const c = G.lastCatch, r = rarityOf(c.sp);
-  const x = 560, y = 168, w = 560, h = 300;
+  const x = 560, y = 152, w = 560, h = 336;
   const pop = Math.min(1, (G.caughtT || 0) * 4);
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(0.85 + pop * 0.15, 0.85 + pop * 0.15);
   ctx.translate(-w / 2, -h / 2);
@@ -236,7 +240,7 @@ function drawCatchCard(ctx) {
   ctx.strokeStyle = c.golden ? '#ffd76a' : r.color; ctx.lineWidth = 4; rr(ctx, 0, 0, w, h, 20); ctx.stroke();
   ctx.textAlign = 'center';
   ctx.fillStyle = c.golden ? '#ffd76a' : r.color; ctx.font = `800 24px ${FONT}`;
-  ctx.fillText(c.isNew ? '✦ NEW SPECIES! ✦' : 'CAUGHT!', w / 2, 44);
+  ctx.fillText(c.boss ? '🐉 LEVIATHAN LANDED! +500¢ bounty' : c.isNew ? '✦ NEW SPECIES! ✦' : 'CAUGHT!', w / 2, 44);
   ctx.fillStyle = '#fff7e8'; ctx.font = `800 44px ${FONT}`;
   ctx.fillText((c.golden ? '★ Golden ' : '') + c.sp.name, w / 2, 94);
   ctx.fillStyle = r.color; ctx.font = `800 23px ${FONT}`;
@@ -251,6 +255,8 @@ function drawCatchCard(ctx) {
   if (c.perfectHook) bits.push('perfect hook +25%');
   if (c.streak >= 2) bits.push(`streak ×${c.streak}`);
   if (c.orderPaid) bits.push(`order complete +${c.orderPaid}¢!`);
-  ctx.fillText(bits.length ? bits.join(' · ') : `Catch #${G.today.count} today · haul worth ${fmtCoins(todayValue())}¢`, w / 2, 262);
+  ctx.fillText(bits.length ? bits.join(' · ') : `Catch #${G.today.count} today · livewell worth ${fmtCoins(todayValue())}¢`, w / 2, 262);
+  if (c.parts) { ctx.fillStyle = '#8fe388'; ctx.font = `800 19px ${FONT}`;
+    ctx.fillText(`🧪 crafting parts: ${partsLabel(c.parts)}  [C] workbench`, w / 2, 296); }
   ctx.restore();
 }

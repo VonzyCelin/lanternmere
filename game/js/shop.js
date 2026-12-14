@@ -70,7 +70,7 @@ function drawShop(ctx) {
   ctx.fillStyle = '#ffe3c2'; ctx.font = `italic 700 18px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillText('💬 Mara says: “Dusk wakes the rare ones, love. And never strike at a nibble.”', x + w / 2, y + 510);
   ctx.fillStyle = '#9fc4d8'; ctx.font = `600 17px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText('Baits (except the Comet Lure) last one day · spots unlock from the tabs below the lake · B or ✕ to close', x + w / 2, y + h - 66);
+  ctx.fillText('Baits (except the Comet Lure) last one day · press C for the crafting workbench · B or ✕ to close', x + w / 2, y + h - 66);
   button(ctx, x + w / 2 - 110, y + h - 52, 220, 42, '✕ Back to the lake', {
     size: 18, action: () => { G.overlay = null; Sound.uiClick(); },
   });
@@ -81,9 +81,9 @@ function drawLog(ctx) {
   const found = SPECIES.filter(sp => G.save.log[sp.id] && G.save.log[sp.id].count > 0).length;
   ctx.fillStyle = '#bfe0ee'; ctx.font = `700 19px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillText(`Species discovered ${found} / ${SPECIES.length} · lifetime catches ${G.save.records.totalCaught} · biggest ${G.save.records.biggestName || '—'} ${G.save.records.biggestKg ? fmtKg(G.save.records.biggestKg) : ''} · best day ${fmtCoins(G.save.records.bestDayCoins)}¢`, x + w / 2, y + 82);
-  const cols = 5, cw = (w - 72) / cols, ch = 138;
+  const cols = 5, cw = (w - 72) / cols, ch = 104; // 20 species, 4 rows
   SPECIES.forEach((sp, i) => {
-    const cx = x + 36 + (i % cols) * cw, cy = y + 100 + Math.floor(i / cols) * (ch + 10);
+    const cx = x + 36 + (i % cols) * cw, cy = y + 96 + Math.floor(i / cols) * (ch + 8);
     const log = G.save.log[sp.id];
     const known = log && log.count > 0;
     const r = rarityOf(sp);
@@ -91,47 +91,54 @@ function drawLog(ctx) {
     rr(ctx, cx, cy, cw - 14, ch, 14); ctx.fill();
     ctx.strokeStyle = known ? r.color : 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2.4;
     rr(ctx, cx, cy, cw - 14, ch, 14); ctx.stroke();
-    if (known) drawFishShape(ctx, cx + (cw - 14) / 2, cy + 44, 96, sp, { wagSpeed: 3.4, phase: i * 1.7, golden: log.golden > 0 });
-    else drawFishShape(ctx, cx + (cw - 14) / 2, cy + 44, 96, sp, { alpha: 0.16, wagSpeed: 2, phase: i });
+    if (known) drawFishShape(ctx, cx + (cw - 14) / 2, cy + 30, 74, sp, { wagSpeed: 3.4, phase: i * 1.7, golden: log.golden > 0 });
+    else drawFishShape(ctx, cx + (cw - 14) / 2, cy + 30, 74, sp, { alpha: 0.16, wagSpeed: 2, phase: i });
     ctx.textAlign = 'center';
-    ctx.fillStyle = known ? '#fff7e8' : '#7d95a5'; ctx.font = `800 17px ${FONT}`;
-    ctx.fillText(known ? sp.name : '??? undiscovered', cx + (cw - 14) / 2, cy + 90);
-    ctx.fillStyle = r.color; ctx.font = `800 16px ${FONT}`;
-    ctx.fillText(`${'★'.repeat(r.stars)} ${r.label}`, cx + (cw - 14) / 2, cy + 110);
-    ctx.fillStyle = '#b9d4e2'; ctx.font = `600 13.5px ${FONT}`;
-    ctx.fillText(known ? `×${log.count} caught · best ${fmtKg(log.bestKg)}${log.golden ? ` · ★${log.golden} golden` : ''}`
-      : `try: ${sp.spots.map(s => SPOTS.find(q => q.id === s).name).join(' / ')}`, cx + (cw - 14) / 2, cy + 129);
+    ctx.fillStyle = known ? '#fff7e8' : '#7d95a5'; ctx.font = `800 15.5px ${FONT}`;
+    ctx.fillText(known ? sp.name : '??? undiscovered', cx + (cw - 14) / 2, cy + 64);
+    ctx.fillStyle = r.color; ctx.font = `800 14.5px ${FONT}`;
+    ctx.fillText(`${'★'.repeat(r.stars)} ${r.label}`, cx + (cw - 14) / 2, cy + 82);
+    ctx.fillStyle = '#b9d4e2'; ctx.font = `600 12.5px ${FONT}`;
+    const shortSpot = { dock: 'Dock', reeds: 'Reeds', rocks: 'Rocks', deep: 'Deep Hole' };
+    ctx.fillText(known ? `×${log.count} · best ${fmtKg(log.bestKg)}${log.golden ? ` · ★${log.golden} golden` : ''}`
+      : `try: ${sp.spots.map(s => shortSpot[s]).join(' / ')}`, cx + (cw - 14) / 2, cy + 98);
   });
   // today's worth strip
-  const sy = y + h - 56;
-  ctx.fillStyle = 'rgba(232,131,58,0.24)'; rr(ctx, x + 36, sy - 30, w - 72, 44, 12); ctx.fill();
-  ctx.fillStyle = '#ffe3c2'; ctx.font = `800 20px ${FONT}`; ctx.textAlign = 'center';
+  const sy = y + h - 72;
+  ctx.fillStyle = 'rgba(232,131,58,0.24)'; rr(ctx, x + 36, sy - 26, w - 72, 62, 12); ctx.fill();
+  ctx.fillStyle = '#ffe3c2'; ctx.font = `800 19px ${FONT}`; ctx.textAlign = 'center';
   const best = G.today && G.today.best;
-  ctx.fillText(`🧺 Today (day ${G.save.day}): ${G.today ? G.today.count : 0} fish · ${G.today ? G.today.kg.toFixed(2) : '0.00'} kg · worth ${fmtCoins(todayValue())} coins${best ? ` · best: ${speciesById(best.speciesId).name} ${fmtKg(best.kg)} (${best.value}¢)` : ''}`, x + w / 2, sy);
+  ctx.fillText(`🪣 Livewell today (day ${G.save.day}): ${G.today ? G.today.count : 0} fish · ${G.today ? G.today.kg.toFixed(2) : '0.00'} kg · worth ${fmtCoins(todayValue())} coins${best ? ` · best: ${speciesById(best.speciesId).name} ${fmtKg(best.kg)} (${best.value}¢)` : ''}`, x + w / 2, sy);
+  ctx.fillStyle = '#bfe0ee'; ctx.font = `700 16px ${FONT}`;
+  const led = (G.save.ledger || []).slice(-5);
+  ctx.fillText(led.length ? '📒 Five-day ledger:  ' + led.map(d => `D${d.day} ${d.count}🐟 ${d.kg}kg ${fmtCoins(d.coins)}¢`).join('   ·   ')
+    : '📒 Five-day ledger fills in as days are tallied.', x + w / 2, sy + 26);
   button(ctx, x + w - 74, y + 18, 52, 42, '✕', { size: 20, action: () => { G.overlay = null; Sound.uiClick(); } });
 }
 function drawHelp(ctx) {
-  const x = 240, y = 66, w = 800, h = 588;
+  const x = 140, y = 44, w = 1000, h = 632;
   panel(ctx, x, y, w, h, '❓  HOW TO FISH LANTERNMERE');
   const lines = [
-    ['🎯 CAST', 'Hold CLICK or SPACE — the power meter sweeps. Release in the green sweet spot for a perfect cast (faster bites, rarer fish). Mouse aim nudges where the bobber lands.'],
+    ['🎯 CAST', 'Hold CLICK or SPACE — the power meter sweeps. Release in the green sweet spot for a perfect cast (faster bites, rarer fish). Mouse aim and wind nudge where the bobber lands.'],
     ['👀 WAIT', 'Fish shadows circle your bobber. Little dips are fake nibbles — striking early scares the fish off. Better bait means fewer fakes.'],
     ['❗ HOOK', 'When the red ! pops and the bobber plunges, click or press SPACE within a heartbeat. Early in the window = perfect hook, +25% value.'],
     ['🎣 REEL', 'HOLD to reel, RELEASE when tension nears the red or the line snaps. Follow surges with A/D or ←/→. A spent fish (empty stamina) comes in easily.'],
     ['🗺 SPOTS', 'Keys 1–4: Lantern Dock, Reed Beds, Slate Rocks, The Deep Hole. Each holds different species; the last two unlock with coins.'],
     ['🛒 SHOP [B]', 'Rods reel faster, lines forgive tension, baits lure rarities, extras lengthen the day. Catches sell instantly; streaks multiply value.'],
-    ['📜 ORDERS', 'A villager order each day pays a bonus. Dusk and dawn wake the rare fish. When the sun sets, the day is tallied — then a new dawn.'],
-    ['⌨ KEYS', 'SPACE/click cast & reel · A/D steer · 1–4 spots · B shop · L logbook · H help · M mute · P pause'],
+    ['🧪 CRAFT [C]', 'Every catch drops scales, fins and glowpearls. Craft chum, a scale lure and a golden charm — or a Lantern Offering to summon the leviathan at the Deep Hole.'],
+    ['🐉 BOSS', 'Old Lanternmere fights in 3 stages: stirring, fury, last light. Reel hard on the glowing WEAK POINT windows; land it for a +500¢ bounty and a hoard of pearls.'],
+    ['📜 ORDERS', 'A villager order each day pays a bonus. Dusk and dawn wake the rare fish. When the sun sets, the day is tallied into the five-day ledger — then a new dawn.'],
+    ['⌨ KEYS', 'SPACE/click cast & reel · A/D steer · 1–4 spots · B shop · C craft · L logbook · H help · M mute · P pause'],
   ];
-  let ly = y + 96;
-  for (const [head, body] of lines) {
-    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd76a'; ctx.font = `800 20px ${FONT}`;
-    ctx.fillText(head, x + 40, ly);
-    ctx.fillStyle = '#e6f2f8'; ctx.font = `600 17.5px ${FONT}`;
-    wrapText(ctx, body, x + 40, ly + 24, w - 80, 22);
-    ly += 24 + Math.ceil(ctx.measureText(body).width / (w - 110)) * 22 + 14;
-  }
-  button(ctx, x + w / 2 - 110, y + h - 58, 220, 44, '✕ Back to the lake', {
+  lines.forEach(([head, body], i) => {
+    const cx = x + 40 + Math.floor(i / 5) * 490;
+    const ly = y + 92 + (i % 5) * 102;
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd76a'; ctx.font = `800 19px ${FONT}`;
+    ctx.fillText(head, cx, ly);
+    ctx.fillStyle = '#e6f2f8'; ctx.font = `600 15.5px ${FONT}`;
+    wrapText(ctx, body, cx, ly + 22, 440, 20);
+  });
+  button(ctx, x + w / 2 - 110, y + h - 56, 220, 44, '✕ Back to the lake', {
     size: 18, action: () => { G.overlay = null; Sound.uiClick(); },
   });
 }
@@ -159,7 +166,7 @@ function drawTitle(ctx) {
   ctx.lineWidth = 5; ctx.strokeText('one perfect day on the mountain lake', W / 2, 212);
   ctx.fillText('one perfect day on the mountain lake', W / 2, 212);
   // feature strip
-  const feats = ['🎣 13 species to discover', '🏮 dawn → dusk days', '🛒 tackle shop & orders', '★ legendary Old Lanternmere'];
+  const feats = ['🎣 20 species to discover', '🧪 crafting workbench', '🐉 3-stage leviathan boss', '🪣 livewell & 5-day ledger'];
   ctx.font = `800 18px ${FONT}`;
   feats.forEach((f, i) => {
     const fx = W / 2 - 524 + i * 264;
@@ -172,9 +179,9 @@ function drawTitle(ctx) {
   });
   button(ctx, W / 2 - 190, 404, 182, 50, '📖 Logbook', { size: 19, action: () => { G.overlay = 'log'; } });
   button(ctx, W / 2 + 8, 404, 182, 50, '❓ How to fish', { size: 19, action: () => { G.overlay = 'help'; } });
-  ctx.fillStyle = 'rgba(10,30,48,0.72)'; rr(ctx, W / 2 - 430, H - 96, 860, 44, 12); ctx.fill();
+  ctx.fillStyle = 'rgba(10,30,48,0.72)'; rr(ctx, W / 2 - 500, H - 96, 1000, 44, 12); ctx.fill();
   ctx.fillStyle = '#d8ecf4'; ctx.font = `700 19px ${FONT}`;
-  ctx.fillText('Hold CLICK / SPACE to cast · strike on the ! · hold to reel, release on red · B shop · L log · H help', W / 2, H - 67);
+  ctx.fillText('Hold CLICK / SPACE to cast · strike on the ! · hold to reel, release on red · B shop · C craft · L log · H help', W / 2, H - 67);
   if (G.save.records.totalCaught) {
     ctx.fillStyle = '#ffd76a'; ctx.font = `800 20px ${FONT}`;
     ctx.fillText(`Lifetime: ${G.save.records.totalCaught} fish · ${fmtCoins(G.save.records.totalEarned)} coins earned · best day ${fmtCoins(G.save.records.bestDayCoins)}¢`, W / 2, 492);

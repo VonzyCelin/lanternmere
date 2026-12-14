@@ -18,7 +18,7 @@ function releaseCast(tip) {
   const perfect = p > 0.72 && p < 0.9;
   const spot = spotOf();
   const reach = (0.3 + p * 0.62) * rodOf().power;
-  const tx = Math.min(0.965, Math.max(0.3, spot.castX * 0.45 + reach * 0.62 + (G.aimX - 0.55) * 0.12));
+  const tx = Math.min(0.965, Math.max(0.3, spot.castX * 0.45 + reach * 0.62 + (G.aimX - 0.55) * 0.12 + (G.wind || 0) * 0.035)); // wind drifts the cast
   G.castFrom = { x: tip.x, y: tip.y };
   G.castTo = { x: tx * W, y: WATER_Y + 26 + p * 120 };
   G.castPower = p; G.castPerfect = perfect;
@@ -32,7 +32,10 @@ function landBobber() {
   G.phase = 'waiting';
   const bait = baitOf();
   const base = 2.2 + G.rng() * 4.2;
-  G.waitTimer = base / (1 + bait.rareBoost * 0.16) * (G.castPerfect ? 0.62 : 1);
+  G.castEffects = consumeCastCharges(); // crafted chum/lure/charm apply to this cast
+  G.waitTimer = base / (1 + bait.rareBoost * 0.16) * (G.castPerfect ? 0.62 : 1)
+    * (G.castEffects.chum ? 0.55 : 1);
+  if (G.castEffects.chum) floater('🧪 chum slick!', G.bobber.x, G.bobber.y - 52, '#8fe388', 24);
   G.nibbleTimer = 0.7 + G.rng() * 1.2;
   spawnSplash(G.bobber.x, G.bobber.y, 16, 0.7);
   Sound.splash(false);
@@ -47,6 +50,9 @@ function pickSpecies() {
   const pool = SPECIES.filter(sp => sp.spots.includes(spot));
   let total = 0; const weights = pool.map(sp => {
     let w = Math.pow(0.42, sp.rarity);
+    const fx = G.castEffects || {};
+    if (fx.lure) w *= 1 + sp.rarity * 0.5;   // Scale Lure: rarities take notice
+    if (fx.chum) w *= 1 + sp.rarity * 0.3;   // Chum Slick draws the big shadows
     w *= 1 + bait.rareBoost * sp.rarity * 0.55;
     if (hasExtra('boat')) w *= 1 + sp.rarity * 0.06;
     w *= duskBoost ** (sp.rarity >= 2 ? 1 : 0.25);
@@ -64,7 +70,8 @@ function pickSpecies() {
 function startBite() {
   G.phase = 'bite';
   G.biteTimer = 0.85; // hook window, seconds
-  G.pendingSpecies = pickSpecies();
+  G.pendingSpecies = G.bossPending ? speciesById('leviathan') : pickSpecies();
+  G.bossPending = false;
   if (G.bobber) G.bobber.dip = 1;
   spawnSplash(G.bobber.x, G.bobber.y, 12, 0.8);
   Sound.bite();
@@ -81,7 +88,7 @@ function tryHook() {
   const sp = G.pendingSpecies;
   const sizeFrac = Math.pow(G.rng(), 1.6);
   const kg = sp.minKg + (sp.maxKg - sp.minKg) * sizeFrac;
-  const golden = G.rng() < 0.035 + sp.rarity * 0.004;
+  const golden = G.rng() < (0.035 + sp.rarity * 0.004) * (G.castEffects && G.castEffects.charm ? 4 : 1); // Glowpearl Charm
   G.hooked = {
     sp, kg, golden,
     x: G.bobber.x, y: G.bobber.y + 14,
@@ -90,11 +97,13 @@ function tryHook() {
     surge: 0, surgeDir: 1, leapT: 0, leapCd: 1.6 + G.rng() * 2,
     perfectHook: G.biteTimer > 0.62, maxTension: 0, fightTime: 0,
   };
+  if (sp.id === 'leviathan') initBossFight(G.hooked); // the three-stage boss fight
   G.phase = 'reeling'; G.tension = 0.32;
   G.surgeTimer = 1.1 + G.rng();
   spawnSplash(G.hooked.x, WATER_Y + 30, 26, 1.1);
   Sound.hook();
-  showBanner('HOOKED!', G.hooked.perfectHook ? 'Perfect hook — bonus value if you land it clean!' : 'Hold to reel, release to ease the tension!', '#8fe388', 1.7);
+  if (G.hooked.isBoss) showBanner('🐉 OLD LANTERNMERE RISES!', 'Stage 1/3 · The Stirring — reel the weak points, survive the fury!', '#ffb84d', 2.8);
+  else showBanner('HOOKED!', G.hooked.perfectHook ? 'Perfect hook — bonus value if you land it clean!' : 'Hold to reel, release to ease the tension!', '#8fe388', 1.7);
   G.hint = 'HOLD click/SPACE to reel · release when tension spikes · A/D to follow surges';
 }
 function endCast(msg) {
@@ -106,7 +115,8 @@ function loseFish(reason) {
   if (G.hooked) spawnSplash(G.hooked.x, WATER_Y + 34, 30, 1.2);
   G.streak = 0;
   if (reason === 'snap') { Sound.snap(); showBanner('LINE SNAPPED!', sp ? `The ${sp.name} took your tackle and your dignity.` : '', '#ff8a6a', 2.4); }
-  else { Sound.escape(); showBanner('IT GOT AWAY…', sp ? `The ${sp.name} slipped the hook.` : '', '#ff9a7a', 2.2); }
+  else { Sound.escape(); showBanner(G.hooked && G.hooked.isBoss ? 'THE LEVIATHAN DIVES…' : 'IT GOT AWAY…',
+    sp ? `The ${sp.name} slipped the hook. Craft another offering and try again.` : '', '#ff9a7a', 2.4); }
   endCast('Gone. Shake it off — cast again. (B shop · L logbook)');
 }
 function landFish() {
@@ -119,11 +129,13 @@ function landFish() {
   const streakMult = 1 + Math.min(0.5, (G.streak - 1) * 0.06);
   value *= streakMult;
   if (hasExtra('basket')) value *= 1.15;
+  if (h.isBoss) { value += 500; G.save.bossWins++; } // leviathan bounty
   value = Math.max(2, Math.round(value));
   G.save.coins += value;
   const res = recordCatch(sp, h.kg, value, h.golden);
+  const parts = grantMaterials(sp, h.kg, h.golden, h.isBoss); // scales/fins/pearls for crafting
   G.lastCatch = { sp, kg: h.kg, value, golden: h.golden, ...res, streak: G.streak,
-    perfectHook: h.perfectHook };
+    perfectHook: h.perfectHook, parts, boss: !!h.isBoss };
   G.phase = 'caught'; G.caughtT = 0; G.hooked = null; G.bobber = null; G.tension = 0;
   spawnSplash(392, WATER_Y + 8, 22, 0.9);
   spawnSparkles(392, 300, sp.rarity >= 3 || h.golden ? 42 : 20,
@@ -152,7 +164,7 @@ function updateFishing(dt) {
       if (G.bobber) G.bobber.dip = Math.max(0, G.bobber.dip - dt * 5);
       if (G.nibbleTimer <= 0 && G.waitTimer > 0.55) {
         // fake nibble — unless good bait talks them out of it
-        if (G.rng() > baitOf().nibbleCut) {
+        if (G.rng() > baitOf().nibbleCut + (G.castEffects && G.castEffects.lure ? 0.35 : 0)) {
           if (G.bobber) G.bobber.dip = 0.55;
           G.ripples.push({ x: G.bobber.x, y: G.bobber.y + 4, age: 0, life: 0.9 });
           Sound.nibble();
@@ -177,20 +189,21 @@ function updateFishing(dt) {
       if (!h) break;
       h.fightTime += dt;
       const rod = rodOf(), line = lineOf();
+      const boss = updateBossFight(h, dt); // stage modifiers + weak-point windows
       G.surgeTimer -= dt;
       if (G.surgeTimer <= 0) {
         h.surge = 0.65 + G.rng() * 0.75;
         h.surgeDir = G.rng() < 0.5 ? -1 : 1;
-        G.surgeTimer = (1.5 + G.rng() * 1.6) / h.sp.speed;
+        G.surgeTimer = (1.5 + G.rng() * 1.6) / h.sp.speed / boss.surgeRate;
         if (h.sp.rarity >= 2) floater(h.surgeDir < 0 ? '◀ SURGE!' : 'SURGE! ▶', h.x, h.y - 84, '#ffb84d', 27);
       }
       h.surge = Math.max(0, h.surge - dt * 1.15);
       const follow = input.steer === h.surgeDir && h.surge > 0.15 ? 0.45 : 1;
-      const pull = h.sp.strength * (0.34 + h.surge * 0.85) * follow;
+      const pull = h.sp.strength * (0.34 + h.surge * 0.85) * follow * boss.pull;
       if (input.held) {
-        G.tension += (0.34 + pull) * dt / line.strength;
+        G.tension += (0.34 + pull) * dt / line.strength * boss.tensionGain;
         h.dist -= dt * 0.16 * rod.reel * (h.stamina < 0.35 ? 1.5 : 1);
-        h.stamina -= dt * 0.11 * rod.reel;
+        h.stamina -= dt * 0.11 * rod.reel * boss.staminaDrain;
         if (Math.random() < dt * 16) Sound.reelClick();
       } else {
         G.tension -= dt * 0.85;

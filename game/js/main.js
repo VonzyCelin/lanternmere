@@ -54,6 +54,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyD' || e.code === 'ArrowRight') input.steer = 1;
   if (e.code === 'KeyB') G.overlay = G.overlay === 'shop' ? null : 'shop';
   if (e.code === 'KeyL') G.overlay = G.overlay === 'log' ? null : 'log';
+  if (e.code === 'KeyC') G.overlay = G.overlay === 'craft' ? null : 'craft';
   if (e.code === 'KeyH') G.overlay = G.overlay === 'help' ? null : 'help';
   if (e.code === 'Escape') G.overlay = null;
   if (e.code === 'KeyM') { G.save.muted = Sound.toggleMute(); storeSave(G.save);
@@ -112,6 +113,7 @@ function draw() {
   if (G.overlay === 'shop') drawShop(ctx);
   if (G.overlay === 'log') drawLog(ctx);
   if (G.overlay === 'help') drawHelp(ctx);
+  if (G.overlay === 'craft') drawCrafting(ctx);
   if (G.paused) {
     ctx.fillStyle = 'rgba(8,22,36,0.55)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#fff7e8'; ctx.font = `800 52px ${FONT}`; ctx.textAlign = 'center';
@@ -137,9 +139,19 @@ function stageShot(name) {
   G.save.line = 'silk'; G.save.ownedLines = ['twine', 'silk'];
   G.save.bait = 'moth'; G.save.ownedBaits = ['crumb', 'worm', 'moth'];
   G.save.extras = ['lantern', 'basket'];
-  G.save.unlockedSpots = ['dock', 'reeds', 'rocks'];
+  G.save.unlockedSpots = ['dock', 'reeds', 'rocks', 'deep'];
+  G.save.materials = { scale: 14, fin: 6, pearl: 3 };
+  G.save.crafted = { chum: 2, lure: 1, charm: 1, offering: 1 };
+  G.save.active = { chum: 2, lure: 3, charm: 0 };
+  G.save.bossWins = 1;
+  G.save.ledger = [
+    { day: 1, count: 9, kg: 8.4, coins: 640, best: 'Ember Perch' },
+    { day: 2, count: 12, kg: 15.2, coins: 1180, best: 'Slate Pike' },
+  ];
   const seedLog = [['minnow', 14, 0.28], ['perch', 11, 1.02], ['dace', 8, 0.74], ['trout', 9, 2.31],
-    ['carp', 6, 4.12], ['pike', 4, 5.4], ['catfish', 3, 7.2], ['koi', 2, 2.9], ['eel', 1, 3.1]];
+    ['carp', 6, 4.12], ['pike', 4, 5.4], ['catfish', 3, 7.2], ['koi', 2, 2.9], ['eel', 1, 3.1],
+    ['sprat', 7, 0.5], ['bream', 5, 2.4], ['loach', 3, 1.4], ['darter', 2, 1.9],
+    ['salamander', 1, 1.1], ['seahorse', 1, 0.6]];
   for (const [id, n, best] of seedLog)
     G.save.log[id] = { count: n, bestKg: best, totalKg: best * n * 0.55, golden: id === 'koi' ? 1 : 0 };
   G.save.records = { biggestKg: 7.2, biggestName: 'Dusk Catfish', rarest: 3, bestDayCoins: 1710, totalCaught: 58, totalEarned: 5240 };
@@ -158,18 +170,28 @@ function stageShot(name) {
   G.streak = 3;
   G.t = 12.4;
   if (name === 'cover') {
-    G.dayTime = 0.16; G.spot = 'rocks';
-    const sp = speciesById('pike');
-    G.phase = 'reeling'; G.tension = 0.58;
-    G.hooked = { sp, kg: 5.4, golden: false, x: 820, y: WATER_Y - 82, dist: 0.58,
+    // the leviathan boss fight at golden hour: stage 2, weak point open
+    G.dayTime = 0.84; G.spot = 'deep'; G.weather = 'golden'; G.wind = 0.5;
+    const sp = speciesById('leviathan');
+    G.phase = 'reeling'; G.tension = 0.66;
+    G.hooked = { sp, kg: 19.6, golden: false, x: 820, y: WATER_Y - 82, dist: 0.58,
       stamina: 0.62, surge: 0.6, surgeDir: 1, leapT: 0.42, leapCd: 9,
-      perfectHook: true, maxTension: 0.58, fightTime: 6 };
+      perfectHook: true, maxTension: 0.66, fightTime: 14 };
+    initBossFight(G.hooked);
+    G.hooked.maxStamina = 1.15; G.hooked.bossStage = 2; G.hooked.weakT = 1.6;
     G.hint = 'HOLD click/SPACE to reel · release when tension spikes · A/D to follow surges';
     spawnSplash(790, WATER_Y + 36, 30, 1.15);
     spawnSplash(884, WATER_Y + 40, 16, 0.8);
     G.ripples.push({ x: 836, y: WATER_Y + 42, age: 0.35, life: 1.4 });
     G.ripples.push({ x: 790, y: WATER_Y + 38, age: 0.7, life: 1.4 });
     for (let i = 0; i < 14; i++) updateParticles(0.016);
+  } else if (name === 'help') {
+    G.dayTime = 0.3; G.spot = 'dock'; G.overlay = 'help'; G.phase = 'idle';
+  } else if (name === 'title') {
+    G.dayTime = 0.14; G.phase = 'title'; G.overlay = null;
+  } else if (name === 'craft') {
+    G.dayTime = 0.42; G.spot = 'dock'; G.overlay = 'craft';
+    G.bobber = { x: 720, y: WATER_Y + 60, dip: 0 }; G.phase = 'waiting';
   } else if (name === 'shop') {
     G.dayTime = 0.42; G.spot = 'dock'; G.overlay = 'shop'; shopTab = 'rods';
     G.bobber = { x: 720, y: WATER_Y + 60, dip: 0 }; G.phase = 'waiting';

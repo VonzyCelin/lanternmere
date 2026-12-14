@@ -20,6 +20,10 @@ function freshSave() {
     coins: 60, day: 1, rod: 'willow', line: 'twine', bait: 'crumb',
     ownedRods: ['willow'], ownedLines: ['twine'], ownedBaits: ['crumb'],
     extras: [], unlockedSpots: ['dock', 'reeds'],
+    materials: { scale: 0, fin: 0, pearl: 0 },   // crafting parts from catches
+    crafted: { chum: 0, lure: 0, charm: 0, offering: 0 },
+    active: { chum: 0, lure: 0, charm: 0 },      // casts of effect remaining
+    bossWins: 0, ledger: [],                     // last 5 days: {day,count,kg,coins,best}
     log: {},           // speciesId -> {count, bestKg, totalKg, golden}
     records: { biggestKg: 0, biggestName: '', rarest: -1, bestDayCoins: 0, totalCaught: 0, totalEarned: 0 },
     muted: false,
@@ -30,6 +34,11 @@ function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return freshSave();
     const s = Object.assign(freshSave(), JSON.parse(raw));
+    const f = freshSave(); // merge nested fields so old saves gain crafting/ledger
+    s.materials = Object.assign(f.materials, s.materials);
+    s.crafted = Object.assign(f.crafted, s.crafted);
+    s.active = Object.assign(f.active, s.active);
+    if (!Array.isArray(s.ledger)) s.ledger = [];
     return s;
   } catch (e) { return freshSave(); }
 }
@@ -46,6 +55,9 @@ const G = {
   dayTime: 0.08,         // 0 dawn .. 1 dusk
   dayLength: 300,        // seconds of fishing per day
   weather: 'clear',      // clear | breeze | rain | golden
+  wind: 0,               // -1..1, drifts the cast sideways
+  bossPending: false,    // a Lantern Offering is sinking at the Deep Hole
+  castEffects: null,     // crafted effects active for the current cast
   aimX: 0.55,            // mouse aim, fraction of width
   power: 0, powerDir: 1,
   castT: 0, castFrom: null, castTo: null,
@@ -71,6 +83,8 @@ function startDay() {
   G.dayLength = 300 * (hasExtra('lantern') ? 1.25 : 1);
   const weathers = ['clear', 'clear', 'breeze', 'golden', 'rain'];
   G.weather = weathers[Math.floor(G.rng() * weathers.length)];
+  G.wind = (G.rng() * 2 - 1) * (G.weather === 'breeze' ? 1 : 0.35);
+  G.bossPending = false;
   G.today = { count: 0, kg: 0, coins: 0, list: [], best: null };
   G.order = makeOrder(G.rng, G.save.day); G.orderDone = false;
   G.streak = 0; G.phase = 'idle'; G.overlay = null; G.hooked = null; G.bobber = null;
@@ -141,6 +155,10 @@ function endDay() {
     best: G.today.best, orderDone: G.orderDone, order: G.order,
     streak: G.bestStreak,
   };
+  G.save.ledger.push({ day: G.save.day, count: G.today.count,
+    kg: Math.round(G.today.kg * 100) / 100, coins: G.today.coins,
+    best: G.today.best ? speciesById(G.today.best.speciesId).name : '—' });
+  G.save.ledger = G.save.ledger.slice(-5); // the five-day ledger
   G.save.day++;
   // per-day baits are eaten by the lake overnight; the Comet Lure is forever
   if (baitOf().perDay && G.save.bait !== 'crumb') {
