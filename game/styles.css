@@ -1,0 +1,32 @@
+/* Lanternmere — page chrome around the 1280x720 lake canvas. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; min-height: 100%;
+  background: radial-gradient(1200px 700px at 50% 30%, #1d4258 0%, #0d2436 62%, #081826 100%);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+}
+#stage {
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 14px;
+}
+#lake {
+  width: min(1280px, 98vw);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border-radius: 14px;
+  border: 3px solid rgba(232, 178, 58, 0.75);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 6px rgba(10, 30, 48, 0.6);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* full-frame kiosk mode (?shot= staging): canvas exactly fills 1280x720 */
+body.kiosk { background: #0d2436; }
+body.kiosk #stage { padding: 0; min-height: 0; }
+body.kiosk #lake { width: 1280px; height: 720px; border: none; border-radius: 0; box-shadow: none; }
+body.kiosk #fallback { display: none; }
+#fallback {
+  color: #b9d4e2; font-size: 14px; margin: 10px 0 0; text-align: center;
+  max-width: 900px;
+}
